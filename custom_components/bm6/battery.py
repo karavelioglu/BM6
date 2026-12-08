@@ -265,11 +265,11 @@ battery_voltage_ranges = {
         soc=VoltageRange(12.0, 13.5),
         sod=VoltageRange(10.0, 12.0),
     ),
-    (BatteryType.LiFePO4, BatteryVoltage.V12): BatteryRange(
-        dvr=VoltageRange(12.0, 13.5),
-        cvr=VoltageRange(14.6, 15.0),
-        soc=VoltageRange(13.0, 13.5),
-        sod=VoltageRange(12.0, 13.0),
+      (BatteryType.LiFePO4, BatteryVoltage.V12): BatteryRange(
+        dvr=VoltageRange(10.0, 13.6),
+        cvr=VoltageRange(14.2, 14.6),
+        soc=VoltageRange(13.0, 13.6),
+        sod=VoltageRange(10.0, 13.0),
     ),
     (BatteryType.LTO, BatteryVoltage.V6): BatteryRange(
         dvr=VoltageRange(5.4, 6.6),
@@ -405,11 +405,44 @@ class Battery:
         }
         return state_mapping.get(state, BatteryState.Unknown)
 
+    def _calc_lifepo4_12v_percent(self, voltage: float) -> float:
+        """Piece-wise linear resting voltage curve for 12.8V (4S) LiFePO4."""
+        if voltage is None:
+            return 0.0
+        curve = [
+            (10.0, 0.0),
+            (12.0, 10.0),
+            (12.8, 15.0),
+            (12.9, 20.0),
+            (13.0, 30.0),
+            (13.1, 45.0),
+            (13.2, 70.0),
+            (13.3, 90.0),
+            (13.4, 95.0),
+            (13.6, 100.0),
+        ]
+        if voltage <= curve[0][0]:
+            return 0.0
+        if voltage >= curve[-1][0]:
+            return 100.0
+        for i in range(len(curve) - 1):
+            v0, p0 = curve[i]
+            v1, p1 = curve[i + 1]
+            if v0 <= voltage <= v1:
+                return round(p0 + ((voltage - v0) / (v1 - v0)) * (p1 - p0), 1)
+        return 0.0
+
     def _update_percent(self):
         """Get the percentage of SoC or SoD or CVR or DVR depending on the algorithm and current state."""
         if self.info.state_algorithm == BatteryStateAlgorithm.By_Device:
             return
-        elif self.info.state_algorithm == BatteryStateAlgorithm.SoC_SoD:
+        if (
+            self.info.type == BatteryType.LiFePO4
+            and self.info.voltage == BatteryVoltage.V12
+        ):
+            self._percent = self._calc_lifepo4_12v_percent(self._voltage)
+            return
+        if self.info.state_algorithm == BatteryStateAlgorithm.SoC_SoD:
             if self.is_soc:
                 self._percent = self.soc
             elif self.is_sod:
@@ -429,6 +462,7 @@ class Battery:
                 self._percent = 0
         else:
             self._percent = 0
+
 
     def get_diagnostic_data(self) -> dict[str, Any]:
         """Get diagnostic data for the battery."""
