@@ -188,11 +188,14 @@ class BM6Connector:
                     scanner.advertisement, 
                     scanner.scanner
                 )
-                async with BleakClient(
-                    scanner.ble_device, 
-                    timeout=BLEAK_CLIENT_TIMEOUT
-                ) as client:
-                    _LOGGER.debug(
+                client = await establish_connection(
+                     BleakClientWithServiceCache,
+                    scanner.ble_device,
+                    f"BM6 {self._address}",
+                    max_attempts=10,
+                )
+                try:
+                     _LOGGER.debug(
                         "Write to BM6 at %s characteristic %s",
                         self._address,
                         CHARACTERISTIC_UUID_WRITE,
@@ -211,7 +214,8 @@ class BM6Connector:
                         await asyncio.sleep(0.5)
                     _LOGGER.debug("Finishing wait for data from BM6 at %s", self._address)
                     await client.stop_notify(CHARACTERISTIC_UUID_NOTIFY)
-
+                finally:
+                    await client.disconnect()
                     # The following code is commented out but can be used to get firmware version data
                     # _LOGGER.debug("Write to BM6 at %s characteristic %s", device.address, CHARACTERISTIC_UUID_WRITE)
                     # await client.write_gatt_char(CHARACTERISTIC_UUID_WRITE,
