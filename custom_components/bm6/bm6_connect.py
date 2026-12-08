@@ -162,6 +162,8 @@ class BM6Connector:
         message = self._decrypt(data).hex()
         _LOGGER.debug("Received data from BM6 at %s: %s", self._address, message)
         if message.startswith(GATT_NOTIFY_REALTIME_PREFIX):
+            if message.startswith("d15507ff"):
+                return            
             self._data.RealTime = BM6RealTimeData(message)
             _LOGGER.debug(
                 "Decoded real-time data from BM6 at %s: %s",
