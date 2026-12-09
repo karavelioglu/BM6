@@ -15,6 +15,10 @@ from Crypto.Cipher import AES
 from habluetooth import BaseHaScanner, BluetoothScannerDevice
 from homeassistant.core import HomeAssistant
 from homeassistant.components.bluetooth import async_scanner_devices_by_address
+from homeassistant.components.bluetooth import (
+    async_ble_device_from_address,
+    async_scanner_devices_by_address,
+)
 
 from .const import (
     CHARACTERISTIC_UUID_NOTIFY,
@@ -191,12 +195,15 @@ class BM6Connector:
                     scanner.scanner
                 )
                 client = await establish_connection(
-                     BleakClientWithServiceCache,
+                    BleakClientWithServiceCache,
                     scanner.ble_device,
                     f"BM6 {self._address}",
                     max_attempts=10,
-                )
-                try:
+                    ble_device_callback=lambda: async_ble_device_from_address(
+                        self.hass, self._address, connectable=True
+                    ),
+                )              
+               try:
                      _LOGGER.debug(
                         "Write to BM6 at %s characteristic %s",
                         self._address,
