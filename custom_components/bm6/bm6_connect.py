@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import logging
 from enum import Enum
 from typing import Optional
-from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.scanner import AdvertisementData
 from Crypto.Cipher import AES
@@ -15,6 +14,8 @@ from Crypto.Cipher import AES
 from habluetooth import BaseHaScanner, BluetoothScannerDevice
 from homeassistant.core import HomeAssistant
 from homeassistant.components.bluetooth import async_scanner_devices_by_address
+from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
+from bleak import BleakClient
 from homeassistant.components.bluetooth import (
     async_ble_device_from_address,
     async_scanner_devices_by_address,
@@ -219,8 +220,9 @@ class BM6Connector:
                     await client.start_notify(
                         CHARACTERISTIC_UUID_NOTIFY, self._notify_callback
                     )
-                    while self._data is None or self._data.RealTime is None:
-                        await asyncio.sleep(0.5)
+                    async with asyncio.timeout(10):
+                        while self._data is None or self._data.RealTime is None:
+                            await asyncio.sleep(0.5)
                     _LOGGER.debug("Finishing wait for data from BM6 at %s", self._address)
                     await client.stop_notify(CHARACTERISTIC_UUID_NOTIFY)
                 finally:
